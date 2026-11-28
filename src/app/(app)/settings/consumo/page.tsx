@@ -17,7 +17,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 
 /**
  * Kora — Ajustes → Consumo. Cuántas respuestas lleva el número este mes
- * contra las 1.000 gratis de Meta, y si hace falta un método de pago.
+ * contra las 1,000 gratis de Meta, y si hace falta un método de pago.
  */
 export default async function ConsumoPage() {
   const session = await getSessionOrNull();
@@ -54,7 +54,7 @@ export default async function ConsumoPage() {
             <Tile
               label="Gratis por anuncios"
               value={String(c.meta.anuncios)}
-              hint="No gastan las 1.000 del mes"
+              hint={`No gastan las ${GRATIS_AL_MES.toLocaleString("es-GT")} del mes`}
             />
             <Tile
               label="Cobrado por Meta"
