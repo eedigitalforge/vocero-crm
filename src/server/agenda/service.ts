@@ -418,6 +418,72 @@ export async function rescheduleForConversation(input: {
   return result;
 }
 
+/** Marca en la nota de una cita que la canceló el agente (ver context.ts). */
+export const CANCELADA_POR_AGENTE = "Cancelada por el agente a pedido del cliente";
+
+/**
+ * Kora: cancela la PRÓXIMA cita activa de la conversación cuando el cliente
+ * lo pide. Igual que mover: cancelar no obliga a pausar la IA ni a esperar a
+ * una persona. Devuelve qué se canceló y cuántos minutos faltaban.
+ */
+export async function cancelForConversation(input: {
+  organizationId: string;
+  conversationId: string;
+  now?: Date;
+}): Promise<{ bookingId: string; startUtc: string; label: string; minutosAntes: number }> {
+  const db = getDb();
+  const now = input.now ?? new Date();
+  const convRows = await db
+    .select({ contactId: schema.conversation.contactId })
+    .from(schema.conversation)
+    .where(
+      scoped(
+        schema.conversation.organizationId,
+        input.organizationId,
+        eq(schema.conversation.id, input.conversationId)
+      )
+    )
+    .limit(1);
+  const conv = convRows[0];
+  if (!conv) throw new BookingError("not_found", "Conversación no encontrada");
+
+  const rows = await db
+    .select()
+    .from(schema.booking)
+    .where(
+      scoped(
+        schema.booking.organizationId,
+        input.organizationId,
+        and(
+          eq(schema.booking.contactId, conv.contactId),
+          eq(schema.booking.kind, "session"),
+          eq(schema.booking.status, "agendada"),
+          gte(schema.booking.scheduledAt, now)
+        )
+      )
+    )
+    .orderBy(asc(schema.booking.scheduledAt))
+    .limit(1);
+  const target = rows[0];
+  if (!target) throw new BookingError("not_found", "No hay una cita activa que cancelar");
+
+  await cancelBooking({ organizationId: input.organizationId, bookingId: target.id });
+  // Constancia en la nota: el contexto del agente la lee para decir «la
+  // cancelaste tú» y no «la canceló el equipo».
+  await db
+    .update(schema.booking)
+    .set({ notes: target.notes ? `${target.notes} · ${CANCELADA_POR_AGENTE}` : CANCELADA_POR_AGENTE })
+    .where(eq(schema.booking.id, target.id));
+  const settings = await getSettings(input.organizationId);
+  const startUtc = target.scheduledAt.toISOString();
+  return {
+    bookingId: target.id,
+    startUtc,
+    label: labelInTz(startUtc, settings.timezone),
+    minutosAntes: Math.round((target.scheduledAt.getTime() - now.getTime()) / 60000),
+  };
+}
+
 /** Idempotente: cancelar una cita ya cancelada no falla ni cambia nada. */
 export async function cancelBooking(input: {
   organizationId: string;

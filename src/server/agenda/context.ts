@@ -74,7 +74,7 @@ export type CitaCerrada = {
    * campo va igual para que la forma sea la de la edición cloud, donde el
    * cerebro sí puede cancelar y aparece `agente`.
    */
-  cancelledBy: "equipo" | null;
+  cancelledBy: "equipo" | "agente" | null;
   // Sin enlace a propósito: el de una cita cerrada ya no sirve.
 };
 
@@ -97,6 +97,8 @@ export type FilaCita = {
   meetingLink: string | null;
   linkPending: boolean;
   updatedAt: Date;
+  /** Kora: la nota de la cita (marca si la canceló el agente). */
+  notes?: string | null;
 };
 
 function forma(fila: FilaCita, timezone: string, now: Date) {
@@ -126,7 +128,12 @@ function cerrada(fila: FilaCita, timezone: string, now: Date): CitaCerrada {
     ...forma(fila, timezone, now),
     status,
     closedAt: fila.updatedAt.toISOString(),
-    cancelledBy: status === "cancelada" ? "equipo" : null,
+    cancelledBy:
+      status === "cancelada"
+        ? (fila.notes ?? "").includes("Cancelada por el agente a pedido del cliente")
+          ? "agente"
+          : "equipo"
+        : null,
   };
 }
 
@@ -222,6 +229,7 @@ async function leerCitas(
         meetingLink: schema.booking.meetingLink,
         linkPending: schema.booking.linkPending,
         updatedAt: schema.booking.updatedAt,
+        notes: schema.booking.notes,
       })
       .from(schema.booking)
       .where(

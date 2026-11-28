@@ -3,6 +3,7 @@ import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
+  cancelForConversation,
   createSessionBooking,
   rescheduleForConversation,
 } from "@/server/agenda/service";
@@ -77,8 +78,31 @@ export async function PATCH(req: Request) {
   }
 }
 
-/* Cancelar NO existe por esta superficie a propósito: esa decisión es del
- * dueño del negocio, no del agente. El camino es el handoff. */
+/* Kora: el agente SÍ cancela la próxima cita del cliente cuando él lo pide
+ * (`confirmacion` = lo que escribió). La IA sigue activa: cancelar no es
+ * motivo para pasarle el chat a nadie. */
+const cancelSchema = z.object({
+  conversationId: z.string().min(1),
+  confirmacion: z.string().trim().min(1),
+});
+
+export async function DELETE(req: Request) {
+  const gate = await guard(req);
+  if ("response" in gate) return gate.response;
+
+  const body = await parseBody(req, cancelSchema);
+  if (!body.ok) return body.response;
+
+  try {
+    const result = await cancelForConversation({
+      organizationId: gate.organizationId,
+      conversationId: body.data.conversationId,
+    });
+    return Response.json({ ok: true, ...result });
+  } catch (err) {
+    return bookingErrorResponse(err);
+  }
+}
 
 type Gate = { organizationId: string } | { response: Response };
 
