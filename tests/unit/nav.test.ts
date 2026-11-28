@@ -74,7 +74,7 @@ describe("ajustes en tres secciones", () => {
     const sections = settingsSections({});
     expect(sections.map((s) => s.title)).toEqual(["Canales", "Agente", "Negocio"]);
     expect(links(sections)).toEqual({
-      Canales: ["WhatsApp"],
+      Canales: ["WhatsApp", "Consumo"],
       Agente: ["IA"],
       Negocio: ["Marca", "Plantillas", "Equipo"],
     });
@@ -82,17 +82,17 @@ describe("ajustes en tres secciones", () => {
 
   it("cada bandera añade su enlace en su sección y en ninguna otra", () => {
     expect(links(settingsSections({ messenger: true }))).toEqual({
-      Canales: ["WhatsApp", "Messenger"],
+      Canales: ["WhatsApp", "Messenger", "Consumo"],
       Agente: ["IA"],
       Negocio: ["Marca", "Plantillas", "Equipo"],
     });
     expect(links(settingsSections({ agenda: true }))).toEqual({
-      Canales: ["WhatsApp"],
+      Canales: ["WhatsApp", "Consumo"],
       Agente: ["IA", "Agenda"],
       Negocio: ["Marca", "Plantillas", "Equipo"],
     });
     expect(links(settingsSections({ atribucion: true }))).toEqual({
-      Canales: ["WhatsApp"],
+      Canales: ["WhatsApp", "Consumo"],
       Agente: ["IA"],
       Negocio: ["Marca", "Plantillas", "Equipo", "Anuncios"],
     });
@@ -107,6 +107,7 @@ describe("ajustes en tres secciones", () => {
       [
         "/settings/whatsapp",
         "/settings/messenger",
+        "/settings/consumo",
         "/settings/ai",
         "/settings/calendar",
         "/settings/branding",
