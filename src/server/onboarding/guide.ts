@@ -33,8 +33,10 @@ export type GuideStep = {
 export type Guide = {
   steps: GuideStep[];
   complete: boolean;
-  /** El agente ya está encendido. */
+  /** El agente ya está encendido (o, con cerebro externo, ya contesta). */
   enabled: boolean;
+  /** Vertical: contesta un cerebro externo; aquí no hay nada que encender. */
+  externalBrain?: boolean;
 };
 
 const ready = (s: ReadinessStep | undefined) => s?.status === "ready";
@@ -59,16 +61,29 @@ export function guideFrom(status: OnboardingStatus): Guide {
       cta: "Ir a Agente",
       hint: ready(profile) ? null : (profile?.nextAction ?? null),
     },
-    {
-      key: "ai",
-      title: "Vincula tu proveedor de IA",
-      description:
-        "Es la cuenta con la que tu agente piensa: OpenRouter o cualquier proveedor compatible con la API de OpenAI. La creas y la pagas tú; aquí solo pegas la llave y eliges el modelo.",
-      done: ready(ai),
-      href: "/settings/ai",
-      cta: "Vincular proveedor",
-      hint: ai?.problem ?? null,
-    },
+    status.externalBrain
+      ? {
+          // Vertical: el que piensa es el agente externo, con SU llave de IA.
+          // Mandar a Ajustes → IA encendería un segundo cerebro.
+          key: "ai",
+          title: "Tu agente de IA externo",
+          description:
+            "En esta instalación contesta un agente aparte (Nea) conectado a este CRM. Su llave de IA vive en las variables de ese agente: no pegues una en Ajustes → IA ni enciendas el agente incluido, o tus clientes recibirían dos respuestas.",
+          done: ready(ai),
+          href: "/agent",
+          cta: "Ver quién responde",
+          hint: ai?.problem ?? null,
+        }
+      : {
+          key: "ai",
+          title: "Vincula tu proveedor de IA",
+          description:
+            "Es la cuenta con la que tu agente piensa: OpenRouter o cualquier proveedor compatible con la API de OpenAI. La creas y la pagas tú; aquí solo pegas la llave y eliges el modelo.",
+          done: ready(ai),
+          href: "/settings/ai",
+          cta: "Vincular proveedor",
+          hint: ai?.problem ?? null,
+        },
     {
       key: "whatsapp",
       title: "Vincula tu número de WhatsApp",
@@ -94,7 +109,12 @@ export function guideFrom(status: OnboardingStatus): Guide {
       hint: calendar.problem,
     });
   }
-  return { steps, complete: steps.every((s) => s.done), enabled: status.enabled };
+  return {
+    steps,
+    complete: steps.every((s) => s.done),
+    enabled: status.enabled,
+    externalBrain: status.externalBrain ?? false,
+  };
 }
 
 export async function guideStatus(organizationId: string): Promise<Guide> {

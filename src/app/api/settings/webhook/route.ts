@@ -3,7 +3,7 @@ import { getEnv } from "@/lib/env";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { registerWebhookForNumber } from "@/server/whatsapp/connect";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
-import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
+import { metaWebhookTarget, webhookUrl } from "@/server/whatsapp/webhook-url";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,10 @@ export const GET = withAuth(async () => {
     verifyToken: env.META_WEBHOOK_VERIFY_TOKEN,
     isHttps: url.startsWith("https://"),
     signatureLayer: Boolean(env.META_APP_SECRET),
+    // Vertical: quién recibe de Meta cuando hay un cerebro externo al frente.
+    externalBrainHost: metaWebhookTarget().externalBrain
+      ? metaWebhookTarget().host
+      : null,
   });
 });
 
@@ -47,12 +51,15 @@ export const POST = withAuth(async (session) => {
     );
   }
 
+  const target = metaWebhookTarget();
   const resultado = await registerWebhookForNumber({
     wabaId: creds.wabaId,
     phoneNumberId: creds.phoneNumberId,
     token: creds.token,
-    webhookUrl: webhookUrl("wa"),
-    verifyToken: webhookVerifyToken(),
+    webhookUrl: target.url,
+    verifyToken: target.verifyToken,
+    // Solo cuando aplica: de fábrica la llamada es la misma de siempre.
+    ...(target.externalBrain ? { externalBrain: true } : {}),
   });
   if (!resultado.ok) {
     const status = resultado.code === "meta_unavailable" ? 503 : 422;

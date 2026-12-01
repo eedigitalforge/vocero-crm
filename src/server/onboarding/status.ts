@@ -2,6 +2,12 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { estadoIaDe, mensajeDeEstado } from "@/lib/ai/provider";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { isBotKeyConfigured } from "@/server/bot/auth";
+import {
+  EXTERNAL_SEEN_WINDOW_MS,
+  botLastSeenAt,
+  getBrainHealth,
+} from "@/server/bot/status";
 import { verifyCalendar } from "./calendar-verifiers";
 
 /**
@@ -43,8 +49,16 @@ export type ReadinessStep = {
 
 export type OnboardingStatus = {
   steps: ReadinessStep[];
-  /** El agente ya está encendido. */
+  /** El agente ya está encendido (o, con cerebro externo, ya contesta). */
   enabled: boolean;
+  /**
+   * Vertical — con `BOT_API_KEY` quien contesta es un cerebro externo (Nea)
+   * por `/api/bot/*`, no el agente incluido. La guía cambia en dos cosas: el
+   * paso de IA comprueba que ese cerebro responda (su llave de IA vive en SUS
+   * variables, no en Ajustes → IA) y no hay nada que «Encender» aquí. Pedir
+   * las dos cosas llevaría a tener dos cerebros contestando a la vez.
+   */
+  externalBrain?: boolean;
 };
 
 type Db = ReturnType<typeof getDb>;
@@ -72,11 +86,13 @@ export async function onboardingStatus(
     .from(schema.metaCredentials)
     .where(scoped(schema.metaCredentials.organizationId, organizationId))
     .limit(1);
+  const externalBrain = isBotKeyConfigured();
+  const cerebro = externalBrain ? await pasoCerebroExterno() : null;
   const ia = await estadoIaDe(organizationId);
 
   const steps: ReadinessStep[] = [
     pasoPerfil(profile, Boolean(kb)),
-    {
+    cerebro?.step ?? {
       key: "ai",
       label: "Proveedor de IA",
       status: ia.activa ? "ready" : "pending",
@@ -128,7 +144,44 @@ export async function onboardingStatus(
     });
   }
 
-  return { steps, enabled: profile?.enabled ?? false };
+  return {
+    steps,
+    enabled: cerebro ? cerebro.answering : (profile?.enabled ?? false),
+    externalBrain,
+  };
+}
+
+/**
+ * Vertical — el paso de IA cuando contesta un cerebro externo. «Listo» sale
+ * de lo mismo que la tarjeta «Quién responde» (`server/bot/status.ts`): su
+ * `/health` está en línea o llamó a `/api/bot/*` en las últimas 24 h.
+ */
+async function pasoCerebroExterno(): Promise<{ step: ReadinessStep; answering: boolean }> {
+  const health = await getBrainHealth(process.env.BRAIN_HEALTH_URL || undefined);
+  const visto = botLastSeenAt();
+  const vistoHaceMs = visto ? Date.now() - visto.getTime() : null;
+  const answering =
+    health?.reachable === true ||
+    (health?.reachable !== false &&
+      vistoHaceMs !== null &&
+      vistoHaceMs <= EXTERNAL_SEEN_WINDOW_MS);
+  return {
+    answering,
+    step: {
+      key: "ai",
+      label: "Agente de IA externo",
+      status: answering ? "ready" : "pending",
+      nextAction: answering
+        ? "Tu agente externo está en línea y contesta por este CRM"
+        : "Despliega tu agente externo y revisa que esté en línea",
+      href: "/agent",
+      problem: answering
+        ? null
+        : health
+          ? "El agente externo no responde: revisa que esté desplegado y en línea."
+          : "Aún no hay señales del agente externo: despliégalo y manda un mensaje de prueba.",
+    },
+  };
 }
 
 type Perfil = { name: string; instructions: string | null; enabled: boolean };

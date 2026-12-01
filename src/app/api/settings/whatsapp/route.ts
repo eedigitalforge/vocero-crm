@@ -11,11 +11,7 @@ import {
   testConnection,
   unregisterWebhookForNumber,
 } from "@/server/whatsapp/connect";
-import {
-  webhookPath,
-  webhookUrl,
-  webhookVerifyToken,
-} from "@/server/whatsapp/webhook-url";
+import { metaWebhookTarget } from "@/server/whatsapp/webhook-url";
 
 export const dynamic = "force-dynamic";
 
@@ -68,12 +64,16 @@ export const PUT = withAuth(async (session, req: Request) => {
     verifiedName: check.verifiedName,
   });
 
+  // Vertical: con cerebro externo al frente se registra SU webhook.
+  const target = metaWebhookTarget();
   const webhook = await registerWebhookForNumber({
     wabaId: body.data.wabaId,
     phoneNumberId: body.data.phoneNumberId,
     token: body.data.token,
-    webhookUrl: webhookUrl("wa"),
-    verifyToken: webhookVerifyToken(),
+    webhookUrl: target.url,
+    verifyToken: target.verifyToken,
+    // Solo cuando aplica: de fábrica la llamada es la misma de siempre.
+    ...(target.externalBrain ? { externalBrain: true } : {}),
   });
 
   return Response.json({
@@ -99,7 +99,7 @@ export const DELETE = withAuth(async (session) => {
     await unregisterWebhookForNumber({
       phoneNumberId: creds.phoneNumberId,
       token: creds.token,
-      webhookPath: webhookPath("wa"),
+      webhookPath: metaWebhookTarget().path,
     });
   }
   await desconectarCanal(session.organizationId);

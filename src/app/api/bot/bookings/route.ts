@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { leerUbicacion } from "@/server/agenda/fotos";
 import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
@@ -8,6 +9,7 @@ import {
   rescheduleForConversation,
 } from "@/server/agenda/service";
 import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
+import { VERTICAL } from "@/lib/vertical";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,12 @@ export const dynamic = "force-dynamic";
  * Y el sobre del error va ANIDADO (`{"error":{"code":…}}`) con `slots` como
  * hermano: un mock con la forma plana escondió el camino de re-oferta durante
  * semanas en ese mismo sistema.
+ *
+ * 200 — El cuerpo sigue siendo `{conversationId, startUtc}`: con quién y qué
+ * salen de la OFERTA registrada (se reserva lo que se ofreció, con quien se
+ * ofreció). La respuesta suma `service`, `resource`, `resourceLabel` e
+ * `instructions` en la agenda por recurso; en un negocio PRESENCIAL no lleva
+ * `meetingLink` y `linkPending` es false (`VERTICAL.cita.presencial`).
  */
 
 const createSchema = z.object({
@@ -52,7 +60,10 @@ export async function POST(req: Request) {
       // La regla innegociable: el agente solo reserva lo que ya ofreció.
       requireOffer: true,
     });
-    return Response.json(bookingPayload(result), { status: 201 });
+    return Response.json(
+      await conUbicacion(gate.organizationId, result, bookingPayload(result, { presencial: VERTICAL.cita.presencial })),
+      { status: 201 }
+    );
   } catch (err) {
     return bookingErrorResponse(err);
   }
@@ -72,15 +83,17 @@ export async function PATCH(req: Request) {
       startUtc: body.data.startUtc,
     });
     // 200 y no 201: mover una cita no crea un recurso nuevo.
-    return Response.json(bookingPayload(result));
+    return Response.json(
+      await conUbicacion(gate.organizationId, result, bookingPayload(result, { presencial: VERTICAL.cita.presencial }))
+    );
   } catch (err) {
     return bookingErrorResponse(err);
   }
 }
 
-/* Kora: el agente SÍ cancela la próxima cita del cliente cuando él lo pide
- * (`confirmacion` = lo que escribió). La IA sigue activa: cancelar no es
- * motivo para pasarle el chat a nadie. */
+/* Kora: el agente SÍ cancela, pero solo la próxima cita del cliente y solo
+ * con su confirmación explícita (`confirmacion`, lo que el cliente escribió).
+ * La IA sigue activa: cancelar no es motivo para pasarle el chat a nadie. */
 const cancelSchema = z.object({
   conversationId: z.string().min(1),
   confirmacion: z.string().trim().min(1),
@@ -119,3 +132,17 @@ async function guard(req: Request): Promise<Gate> {
   return { organizationId };
 }
 
+
+/**
+ * Kora — Dónde atiende el barbero de la cita (texto y Google Maps), para que
+ * la confirmación se lo diga al cliente. Sin ubicación guardada, no viaja.
+ */
+async function conUbicacion<T extends object>(
+  organizationId: string,
+  result: { resource?: { id: string } | null },
+  payload: T
+): Promise<T & { location?: { ubicacion: string | null; mapsUrl: string | null } }> {
+  if (!result.resource) return payload;
+  const u = await leerUbicacion(organizationId, result.resource.id);
+  return u.ubicacion || u.mapsUrl ? { ...payload, location: u } : payload;
+}

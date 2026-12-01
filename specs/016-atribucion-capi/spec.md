@@ -40,7 +40,7 @@ Esta feature tiene historia y conviene decirla completa:
 1. El fork de agencia la implementó en julio (su spec 004) y la opera desde
    entonces. En la evaluación de upstream del 2026-08-15 se decidió **no
    subirla**, con un motivo correcto: aquel código manda `partner_agent:
-   "aishia-crm"` y **codifica decisiones de producto de una agencia** —vetar el
+   "crm-de-origen"` y **codifica decisiones de producto de una agencia** —vetar el
    evento de "sesión agendada" porque su tasa de asistencia era 0%, duplicar
    cada lead calificado con un `InitiateCheckout` para poder optimizar una
    campaña de ventas—. Eso es la operación de un negocio, no el núcleo de un CRM.

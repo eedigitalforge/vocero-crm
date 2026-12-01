@@ -56,7 +56,12 @@ describe("guardarraíl: la ficha nunca se escribe sin organización", () => {
       const re = /\.update\(\s*schema\.contact\s*\)/g;
       let m: RegExpExecArray | null;
       while ((m = re.exec(code)) !== null) {
-        const bloque = code.slice(m.index, m.index + 400);
+        // Kora: solo lo que va del update hasta su `.where(` (el `.set`), no el
+        // código que sigue (la ruta de la ficha renombra el contacto y, más
+        // abajo, tiene un helper que se llama nombreDeFicha).
+        const resto = code.slice(m.index, m.index + 400);
+        const fin = resto.indexOf(".where(");
+        const bloque = fin >= 0 ? resto.slice(0, fin) : resto;
         if (/\bficha\b/.test(bloque)) {
           culpables.push(path.relative(SRC, file));
         }

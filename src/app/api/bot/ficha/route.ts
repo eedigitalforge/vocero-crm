@@ -53,7 +53,7 @@ export async function PUT(req: Request) {
   if (!result) return apiError(404, "not_found", "Contacto no encontrado");
 
   // Kora: el nombre y apellido que el cliente le dio al agente pasa a ser el
-  // nombre del contacto, el que se ve en Citas y en la bandeja. Se marca
+  // nombre del contacto, el que se ve en la agenda y en la bandeja. Se marca
   // «manual» para que el nombre del perfil de WhatsApp no lo pise después.
   const nombre = nombreDeFicha(body.data.ficha);
   if (nombre) {

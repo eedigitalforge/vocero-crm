@@ -33,6 +33,13 @@ export const envSchema = z.object({
   // 015: motor de agenda. Apagado por defecto — sin el, toda la superficie de
   // agenda responde 404 y la UI no la menciona. Ej.: AGENDA=on
   AGENDA: z.string().optional(),
+  // 200: dias del "regreso" tras la ultima cita realizada (src/lib/vertical.ts).
+  // Vacio = los del giro. Se lee de process.env directo (regresoDias), igual
+  // que AGENDA: aqui vive su documentacion. Ej.: REGRESO_DIAS=0 para probar.
+  REGRESO_DIAS: z.string().optional(),
+  // Kora: quién escoge al barbero (src/lib/vertical.ts). Vacío = el cliente;
+  // «automatica» = el sistema, sin decir «con …» (negocio de una persona).
+  AGENDA_SELECCION: z.string().optional(),
   // 016: atribucion de anuncios y reporte a la Conversions API de Meta.
   // Apagada por defecto: sin ella no se captura de que anuncio vino una
   // conversacion, no se le reporta nada a Meta y la superficie da 404.
@@ -67,6 +74,13 @@ export const envSchema = z.object({
   // por lo mismo que la de arriba: mal escrita, el despacho queda inactivo y
   // la tarjeta lo dice (server/brains/config.ts).
   BRAIN_DISPATCH_URL: z.string().optional(),
+  // Vertical — el webhook PÚBLICO del cerebro externo que va al frente: Nea
+  // recibe de Meta y releva cada mensaje a este CRM. Con las dos variables,
+  // guardar la conexión de WhatsApp registra en el número ESA dirección y no
+  // la del CRM (que dejaría al agente sin recibir). Sin validar con `.url()`
+  // por lo mismo que BRAIN_HEALTH_URL: un valor mal escrito no tumba el CRM.
+  BRAIN_WEBHOOK_URL: z.string().optional(),
+  BRAIN_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   // 008: volumen local de adjuntos (constitución II: sin S3/R2).
   MEDIA_DIR: z.string().default("./.dev-media"),
   NODE_ENV: z.string().default("development"),

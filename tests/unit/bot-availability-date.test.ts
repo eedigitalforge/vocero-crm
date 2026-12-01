@@ -86,6 +86,13 @@ vi.mock("@/server/agenda/availability", async (importOriginal) => {
   };
 });
 
+// 200 — Sin recursos configurados: la agenda de siempre, que es lo que fija
+// esta prueba (la agenda por recurso vive en bot-availability-recursos).
+vi.mock("@/server/agenda/catalog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/agenda/catalog")>()),
+  loadCatalog: async () => ({ resources: [], services: [] }),
+}));
+
 vi.mock("@/server/agenda/offers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/agenda/offers")>()),
   replaceOffers: h.replaceOffers,
@@ -210,7 +217,8 @@ describe("sin date: la misma forma de siempre, más query", () => {
   it("slots + diasConAgenda como antes, y la cobertura en query", async () => {
     const { status, json } = await pedir(COMO_NEA);
     expect(status).toBe(200);
-    expect(Object.keys(json!).sort()).toEqual(["diasConAgenda", "query", "slots"]);
+    // Kora: más avisoMinimoHoras (la anticipación mínima del negocio).
+    expect(Object.keys(json!).sort()).toEqual(["avisoMinimoHoras", "diasConAgenda", "query", "slots"]);
     const slots = json!.slots as Slot[];
     expect(slots).toHaveLength(12);
     expect(Object.keys(slots[0]!).sort()).toEqual(
