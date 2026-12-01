@@ -657,3 +657,141 @@ async function callMessengerSend(
     throw err;
   }
 }
+
+/**
+ * Kora — Tarjeta de un barbero: un mensaje con botón de WhatsApp, con su foto
+ * de cabecera (si tiene), su nombre y lo que hace, y el botón «Elegir a …».
+ * Solo WhatsApp. En la bandeja queda como la foto con el texto y el botón
+ * entre corchetes, marcada como IA.
+ */
+export async function sendResourceCard(input: {
+  conversationId: string;
+  organizationId: string;
+  body: string;
+  buttonId: string;
+  buttonTitle: string;
+  photo: { data: Buffer; mimeType: "image/jpeg" | "image/png" } | null;
+}): Promise<SendResult> {
+  const target = await prepareSend(input.conversationId, input.organizationId);
+  if (!target.credentials) {
+    throw new SendError("meta_error", "Las tarjetas con botón solo existen en WhatsApp");
+  }
+  const credentials = target.credentials;
+
+  let header: Record<string, unknown> | undefined;
+  if (input.photo) {
+    let waMediaId: string;
+    try {
+      waMediaId = await uploadGraphMedia(credentials, {
+        data: input.photo.data,
+        mimeType: input.photo.mimeType,
+        fileName: input.photo.mimeType === "image/png" ? "barbero.png" : "barbero.jpg",
+      });
+    } catch (err) {
+      if (err instanceof MetaApiError && err.isAuthError) {
+        await markReconnectRequired(input.organizationId);
+        throw new SendError(
+          "reconnect_required",
+          "El token de WhatsApp expiró: reconecta el número en Configuración"
+        );
+      }
+      throw new SendError("upload_failed", "No se pudo subir la foto a WhatsApp");
+    }
+    header = { type: "image", image: { id: waMediaId } };
+  }
+
+  const waMessageId = await callGraphSend(credentials, {
+    messaging_product: "whatsapp",
+    ...target.destinatario,
+    type: "interactive",
+    interactive: {
+      type: "button",
+      ...(header ? { header } : {}),
+      body: { text: input.body },
+      action: {
+        buttons: [{ type: "reply", reply: { id: input.buttonId, title: input.buttonTitle } }],
+      },
+    },
+  });
+
+  const caption = `${input.body}\n[${input.buttonTitle}]`;
+  let media: typeof schema.mediaAsset.$inferSelect | null = null;
+  if (input.photo) {
+    // Copia propia de la foto: si mañana cambian la del barbero, el hilo sigue
+    // mostrando la que se mandó.
+    const assetId = newId("mediaAsset");
+    const storagePath = await saveMediaFile(input.organizationId, assetId, input.photo.data);
+    const rows = await getDb()
+      .insert(schema.mediaAsset)
+      .values({
+        id: assetId,
+        organizationId: input.organizationId,
+        kind: "image",
+        mimeType: input.photo.mimeType,
+        fileSize: input.photo.data.byteLength,
+        caption,
+        storagePath,
+        fetchStatus: "available",
+      })
+      .returning();
+    media = rows[0] ?? null;
+  }
+
+  const messageId = await persistOutbound({
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    waMessageId,
+    type: media ? "image" : "text",
+    text: media ? null : caption,
+    status: "pending",
+    aiGenerated: true,
+    origin: "ai",
+    mediaAssetId: media?.id ?? null,
+    media,
+  });
+  return { messageId };
+}
+
+/**
+ * Kora — La lista de servicios de un barbero: mensaje de lista de WhatsApp con
+ * el detalle en el cuerpo (precio, duración y lo que incluye) y un botón «Ver
+ * servicios» que abre las filas para tocar. La fila tocada vuelve como texto
+ * del cliente (su título). Solo WhatsApp.
+ */
+export async function sendServiceList(input: {
+  conversationId: string;
+  organizationId: string;
+  body: string;
+  buttonText: string;
+  sectionTitle: string;
+  rows: { id: string; title: string; description: string }[];
+}): Promise<SendResult> {
+  const target = await prepareSend(input.conversationId, input.organizationId);
+  if (!target.credentials) {
+    throw new SendError("meta_error", "La lista de servicios solo existe en WhatsApp");
+  }
+  const waMessageId = await callGraphSend(target.credentials, {
+    messaging_product: "whatsapp",
+    ...target.destinatario,
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: input.body },
+      action: {
+        button: input.buttonText,
+        sections: [{ title: input.sectionTitle, rows: input.rows }],
+      },
+    },
+  });
+  const messageId = await persistOutbound({
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    waMessageId,
+    type: "text",
+    text: `${input.body}\n[${input.buttonText}]`,
+    status: "pending",
+    aiGenerated: true,
+    origin: "ai",
+  });
+  return { messageId };
+}

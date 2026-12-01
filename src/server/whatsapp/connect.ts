@@ -90,6 +90,11 @@ export type WebhookRegistration =
        * Una app sin webhook propio es la sospechosa si no llega nada.
        */
       appWithoutWebhook: boolean;
+      /**
+       * Vertical — lo registrado es el webhook del cerebro externo que va al
+       * frente (este host), no el del CRM.
+       */
+      externalBrainHost?: string;
     }
   | {
       ok: true;
@@ -135,12 +140,19 @@ export async function registerWebhookForNumber(opts: {
   token: string;
   webhookUrl: string;
   verifyToken: string;
+  /**
+   * Vertical — `webhookUrl` es el del cerebro externo que va al frente de
+   * ESTE número. Un override ajeno en la WABA ya no significa «otro atiende
+   * este número» (es el sistema de otros números de la misma cuenta): se
+   * registra igual en el número, que solo afecta a este, y la WABA no se toca.
+   */
+  externalBrain?: boolean;
 }): Promise<WebhookRegistration> {
   const { wabaId, phoneNumberId, token, webhookUrl, verifyToken } = opts;
   const ownPath = pathOf(webhookUrl);
 
   const override = await wabaOverride(wabaId, token);
-  if (override && !sameWebhookPath(override, ownPath)) {
+  if (override && !opts.externalBrain && !sameWebhookPath(override, ownPath)) {
     const host = hostOf(override);
     console.log(
       `[connect] la WABA ${wabaId} enruta sus webhooks a un override (${host}): se respeta y no se registra el del número`
@@ -184,7 +196,11 @@ export async function registerWebhookForNumber(opts: {
           "Meta aceptó el webhook pero no lo confirma en el número. Vuelve a intentarlo en unos minutos.",
       };
     }
-    return { ok: true, appWithoutWebhook: !res.webhook_configuration.application };
+    return {
+      ok: true,
+      appWithoutWebhook: !res.webhook_configuration.application,
+      ...(opts.externalBrain ? { externalBrainHost: hostOf(webhookUrl) } : {}),
+    };
   } catch (err) {
     return registrationError(err, "No se pudo confirmar el webhook en Meta");
   }

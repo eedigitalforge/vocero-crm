@@ -18,29 +18,29 @@
     color-scheme: light;
 
     /* Neutros: papel frío de la landing */
-    --bg: #ffffff;
-    --bg-subtle: #f6f8fc;
-    --bg-panel: #eef2f9;
-    --bg-hover: #e9eef8;
+    --bg: #fffcf8;
+    --bg-subtle: #f5f0ea;
+    --bg-panel: #ede5dc;
+    --bg-hover: #e8dfd4;
     /* Lo que flota sobre la página: diálogos, cajones, menús. En claro es el
        mismo blanco de siempre; en oscuro se aclara para despegarse. */
-    --bg-raised: #ffffff;
-    --text: #0a1730;
-    --text-2: #42506b;
-    --text-3: #8391aa;
-    --text-4: #aab4c8;
-    --border: #e8edf6;
-    --border-strong: #dde5f1;
+    --bg-raised: #fffcf8;
+    --text: #1c1917;
+    --text-2: #4b433c;
+    --text-3: #7d7268;
+    --text-4: #aca196;
+    --border: #ebe3d9;
+    --border-strong: #dfd4c8;
     /* Chips dentro de una fila y la fila bajo el cursor. En claro coinciden
        con --bg y --bg-subtle; en oscuro NO: ahí --bg-subtle es más oscuro que
        --bg y un chip con fondo --bg desaparece dentro de la fila. */
-    --chip-bg: #ffffff;
-    --row-hover: #f6f8fc;
+    --chip-bg: #fffcf8;
+    --row-hover: #f5f0ea;
     /* 215 — Lo no hábil del calendario de Citas (ver .cal-off). */
-    --cal-off: #f6f8fc;
+    --cal-off: #f5f0ea;
 
     /* Chat: el cliente entra en verde WhatsApp, el CRM contesta en el acento */
-    --chat-bg: #f6f8fc;
+    --chat-bg: #f5f0ea;
     --bubble-in: #eaf7ef;
     --bubble-in-border: #d7eede;
     --bubble-out: var(--accent-tint);
@@ -86,17 +86,16 @@
     --info-text: #0038d8;
 
     /* Superficies auxiliares */
-    --overlay: rgba(4, 16, 46, 0.55);
+    --overlay: rgba(20, 16, 13, 0.55);
     --knob: #ffffff;
 
     /* Radios y sombras (las de la landing, con tinte azul marino) */
     --radius-sm: 9px;
     --radius: 12px;
     --radius-lg: 16px;
-    --shadow-sm: 0 1px 2px rgba(8, 27, 82, 0.06);
-    --shadow-md: 0 14px 40px -16px rgba(8, 27, 82, 0.16);
-    --shadow-pop: 0 30px 80px -20px rgba(8, 27, 82, 0.22),
-      0 8px 24px -12px rgba(8, 27, 82, 0.12);
+    --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.07);
+    --shadow-md: 0 14px 40px -16px rgba(28, 25, 23, 0.18);
+    --shadow-pop: 0 30px 80px -20px rgba(28, 25, 23, 0.24), 0 8px 24px -12px rgba(28, 25, 23, 0.14);
 
     /* Densidad de filas de conversación */
     --row-py: 11px;
@@ -200,19 +199,19 @@
   */
   .nav-dark {
     color-scheme: dark;
-    --bg: #0b1327;
-    --bg-subtle: #070e20;
-    --bg-panel: #131f3d;
-    --bg-raised: #131f3d;
-    --bg-hover: #182750;
-    --text: #e8eefc;
-    --text-2: #a9b8dc;
-    --text-3: #7688b0;
-    --text-4: #55648a;
-    --border: #263866;
-    --border-strong: #34498a;
-    --chip-bg: #142040;
-    --row-hover: #111b36;
+    --bg: #1c1917;
+    --bg-subtle: #0e0c0b;
+    --bg-panel: #292524;
+    --bg-raised: #292524;
+    --bg-hover: #312c29;
+    --text: #f5efe8;
+    --text-2: #cbbfb3;
+    --text-3: #a39689;
+    --text-4: #766b61;
+    --border: #38322e;
+    --border-strong: #4a423c;
+    --chip-bg: #25211e;
+    --row-hover: #1f1b19;
     --accent-ink: var(--accent-text);
     --ring: var(--accent);
     --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75),
@@ -291,7 +290,7 @@
     height: 460px;
     left: -140px;
     bottom: -180px;
-    background: radial-gradient(circle, rgba(0, 198, 245, 0.14), transparent 65%);
+    background: radial-gradient(circle, rgba(181, 101, 43, 0.14), transparent 65%);
     animation: brand-drift 18s ease-in-out infinite alternate-reverse;
   }
   @keyframes brand-drift {

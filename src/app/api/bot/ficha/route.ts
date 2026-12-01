@@ -51,5 +51,30 @@ export async function PUT(req: Request) {
     ficha: body.data.ficha,
   });
   if (!result) return apiError(404, "not_found", "Contacto no encontrado");
+
+  // Kora: el nombre y apellido que el cliente le dio al agente pasa a ser el
+  // nombre del contacto, el que se ve en la agenda y en la bandeja. Se marca
+  // «manual» para que el nombre del perfil de WhatsApp no lo pise después.
+  const nombre = nombreDeFicha(body.data.ficha);
+  if (nombre) {
+    await db
+      .update(schema.contact)
+      .set({ name: nombre, nameSource: "manual", updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.contact.organizationId, organizationId),
+          eq(schema.contact.id, rows[0].contactId)
+        )
+      );
+  }
   return Response.json(result);
+}
+
+/** El nombre del cliente si la ficha lo trae como texto razonable, o null. */
+function nombreDeFicha(ficha: Record<string, unknown>): string | null {
+  const raw = ficha.nombre;
+  if (typeof raw !== "string") return null;
+  const nombre = raw.replace(/\s+/g, " ").trim();
+  if (nombre.length < 2 || nombre.length > 120) return null;
+  return nombre;
 }

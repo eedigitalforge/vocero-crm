@@ -4,7 +4,7 @@ Feature: `015-motor-agenda-universal` · Fecha: 2026-08-26
 
 Cada decisión con su evidencia. Tres fuentes: la rama `004-motor-agenda` (el
 motor ya diseñado y probado contra este repo, 2026-07-31), el fork de agencia
-`aishia-crm` + `aishia-lead-bot` (la integración Zoom y el gateway del bot en
+`crm-de-origen` + `bot-de-origen` (la integración Zoom y el gateway del bot en
 producción desde julio), y verificación externa donde se indica.
 
 ---
@@ -36,7 +36,7 @@ estable en el runtime objetivo — revisable).
 coincidencia por **epoch exacto** con lo ofrecido a ESA conversación.
 
 **Rationale**: en el fork la protección vive en el bot (tabla `offered_slots`
-en la base del bot, `aishia-lead-bot/migrations/001_init.sql`, match por epoch
+en la base del bot, `bot-de-origen/migrations/001_init.sql`, match por epoch
 en `app/tools.py`). Funciona porque hay UN cliente de confianza. Vocero promete
 "conecta tu propio cerebro": con la garantía en el cliente, cualquier otro
 cerebro podría reservar un instante jamás ofrecido y el CRM lo aceptaría. En el
@@ -109,7 +109,7 @@ más capacidades declarativas (`perBookingLink`, `updatesMeeting`,
 (`src/server/channels/capabilities.ts`): el motor pregunta, no sabe.
 
 **Evidencia**: es exactamente la superficie que el fork usa en producción
-(`aishia-crm/src/lib/zoom/index.ts`: `createMeeting`, `updateMeeting`,
+(`crm-de-origen/src/lib/zoom/index.ts`: `createMeeting`, `updateMeeting`,
 `deleteMeeting`, `testConnection`) — ni una operación más en meses de uso real.
 `deleteMeeting` que traga el 404 ("reunión ya borrada: objetivo cumplido") y
 `updateMeeting` que conserva el `join_url` (mismo id ⇒ mismo link) son

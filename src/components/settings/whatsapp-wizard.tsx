@@ -32,7 +32,7 @@ type WebhookInfo = {
 
 /** Lo que devuelve el registro del webhook en Meta (al guardar o a demanda). */
 type WebhookRegistration =
-  | { ok: true; appWithoutWebhook: boolean }
+  | { ok: true; appWithoutWebhook: boolean; externalBrainHost?: string }
   | { ok: true; skipped: "waba_override"; host: string }
   | { ok: false; message: string };
 
@@ -417,6 +417,21 @@ function RegistrationNotice({
           <span className="text-foreground">{registration.host}</span> (un
           cerebro externo o el backend de tu agencia). Se respeta: el número
           queda sin webhook propio y los mensajes siguen llegando ahí.
+        </span>
+      </p>
+    );
+  }
+  // Vertical: lo registrado es el webhook del agente externo que va al frente.
+  if (registration.ok && "externalBrainHost" in registration && registration.externalBrainHost) {
+    return (
+      <p className="flex items-start gap-2 text-sm text-success">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>
+          Webhook registrado en Meta: los mensajes de este número llegan a tu
+          agente externo (
+          <span className="text-foreground">{registration.externalBrainHost}</span>
+          ), que los pasa a esta bandeja y contesta. No hace falta pegar nada en
+          el panel de tu app.
         </span>
       </p>
     );

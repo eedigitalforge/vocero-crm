@@ -11,7 +11,7 @@ import {
 } from "@/lib/branding";
 
 const DARK_BG = "#1c263c";
-const NAV_BG = "#0b1327";
+const NAV_BG = "#1c1917";
 
 /** Contraste WCAG entre dos hex, para afirmar sobre legibilidad y no sobre
  *  valores concretos: lo que importa es que se LEA, no que dé cierto color. */
@@ -146,17 +146,10 @@ describe("white-label: barra lateral bicolor (.nav-dark)", () => {
     expect(nav).not.toContain(resolveAccentSet("#3f5972", "light").accent);
   });
 
-  it("con el azul Vocero, la barra se ve como siempre", () => {
-    // La receta de la barra es la de antes: el ítem activo del tema claro no
-    // cambia aunque el tema oscuro de la página sí.
-    expect(resolveNavAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#256bff",
-      hover: "#4883ff",
-      soft: "#122c63",
-      tint: "#0e1e41",
-      text: "#6295ff",
-      fg: "#ffffff",
-    });
+  it("con el azul Vocero, la barra de este negocio lo calcula contra SU fondo", () => {
+    const s = resolveNavAccentSet(DEFAULT_BRANDING.accent);
+    expect(contrast(s.accent, NAV_BG)).toBeGreaterThanOrEqual(3.5);
+    expect(contrast(s.text, s.tint)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("sus neutros son SUYOS: no copian al tema oscuro de la página", () => {

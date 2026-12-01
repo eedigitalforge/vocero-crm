@@ -152,7 +152,7 @@ export function OnboardingClient({
             guide.complete && !guide.enabled ? "border-primary bg-brand-tint" : "bg-card"
           )}
         >
-          {guide.enabled ? (
+          {guide.enabled && !(guide.externalBrain && !guide.complete) ? (
             <>
               <h2 className="font-semibold">
                 {agentReady && agentName
@@ -160,12 +160,26 @@ export function OnboardingClient({
                   : "Tu agente ya está contestando"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                El agente está encendido y atiende a tus clientes por WhatsApp.
-                Puedes apagarlo cuando quieras desde Agente.
+                {guide.externalBrain
+                  ? "Contesta tu agente externo, conectado a este CRM. El agente incluido se queda apagado: con los dos encendidos tus clientes recibirían dos respuestas."
+                  : "El agente está encendido y atiende a tus clientes por WhatsApp. Puedes apagarlo cuando quieras desde Agente."}
               </p>
               <Link href="/inbox" className={cn(buttonVariants({ size: "sm" }), "mt-3")}>
                 Ir a la Bandeja <ArrowRight className="h-4 w-4" />
               </Link>
+            </>
+          ) : guide.externalBrain ? (
+            // Vertical: con cerebro externo no hay nada que encender aquí.
+            <>
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Power className="h-4 w-4 text-muted-foreground" />
+                Al final: {agente} contesta solo
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                En esta instalación contesta tu agente externo. No hay botón
+                de encendido: cuando completes los {total} pasos y el agente
+                esté en línea, empieza a atender por WhatsApp.
+              </p>
             </>
           ) : guide.complete ? (
             <>

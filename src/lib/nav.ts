@@ -112,6 +112,8 @@ export function settingsSections({
 }): SettingsSection[] {
   const canales: SettingsLink[] = [{ href: "/settings/whatsapp", label: "WhatsApp" }];
   if (messenger) canales.push({ href: "/settings/messenger", label: "Messenger" });
+  // Kora — cuántas respuestas lleva el número contra las 1.000 gratis de Meta.
+  canales.push({ href: "/settings/consumo", label: "Consumo" });
 
   // #85 — el proveedor de IA se configura aquí; el entorno queda de respaldo.
   const agente: SettingsLink[] = [{ href: "/settings/ai", label: "IA" }];

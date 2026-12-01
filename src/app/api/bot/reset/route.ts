@@ -5,6 +5,7 @@ import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { publish } from "@/server/events/bus";
 import { moveLeadToStage } from "@/server/leads/stage-history";
+import { upsertFicha } from "@/server/bot/ficha";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,44 @@ export async function POST(req: Request) {
       updatedAt: new Date(),
     })
     .where(eq(schema.conversation.id, conv.id));
+
+  // Kora: el reinicio de pruebas también olvida QUIÉN es. El nombre que el
+  // cliente dio vuelve a ser provisional (su número) y con nameSource «perfil»
+  // el siguiente mensaje lo reemplaza por el de su perfil de WhatsApp; la
+  // ficha pierde el nombre y las notas. Así el agente tiene que volver a
+  // pedirlos. Best-effort: si algo falla, el reset sigue valiendo.
+  try {
+    const c = await db
+      .select({ phone: schema.contact.phone })
+      .from(schema.contact)
+      .where(
+        and(
+          eq(schema.contact.organizationId, organizationId),
+          eq(schema.contact.id, conv.contactId)
+        )
+      )
+      .limit(1);
+    await db
+      .update(schema.contact)
+      .set({
+        name: c[0]?.phone ? `+${c[0].phone}` : "Cliente",
+        nameSource: "perfil",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(schema.contact.organizationId, organizationId),
+          eq(schema.contact.id, conv.contactId)
+        )
+      );
+    await upsertFicha({
+      organizationId,
+      contactId: conv.contactId,
+      ficha: { nombre: null, notas: null },
+    });
+  } catch (err) {
+    console.warn(`[bot/reset] olvidar el nombre falló: ${err}`);
+  }
 
   // Etapa al inicio del funnel (best-effort: sin etapas no revienta el reset).
   try {
