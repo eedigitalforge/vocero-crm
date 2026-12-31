@@ -3,8 +3,10 @@ import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { conSaludo } from "@/lib/tarjeta-barbero";
+import { durationLabel, loadCatalog, offerableCatalog, priceLabel } from "@/server/agenda/catalog";
 import { crearEnlace, paginaGuarda, proximaCita } from "@/server/agenda/enlaces";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
+import { getBranding } from "@/server/branding";
 import { SendError, sendLinkButton } from "@/server/inbox/send";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,28 @@ const bodySchema = z.object({
   conversationId: z.string().min(1),
   /** Saludo que va arriba, en el mismo mensaje. */
   saludo: z.string().max(700).optional().nullable(),
+  /** Preguntó qué servicios hay o cuánto cuestan: van en el mismo mensaje. */
+  precios: z.boolean().optional(),
 });
+
+/** WhatsApp corta el cuerpo de un mensaje con botón en 1024. */
+const MAX_CUERPO = 1024;
+
+/** «*Corte* · Q35 · 35 min», uno por línea, los que quepan en `max`. */
+async function serviciosConPrecio(organizationId: string, max: number): Promise<string> {
+  const [{ services }, { currency }] = await Promise.all([
+    loadCatalog(organizationId).then(offerableCatalog),
+    getBranding(organizationId),
+  ]);
+  let texto = "Nuestros servicios 💈\n";
+  for (const s of [...services].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))) {
+    const precio = priceLabel(s.priceCents, currency)?.replace(/^GTQ\s*/, "Q");
+    const linea = `\n${[`*${s.name.trim()}*`, precio, durationLabel(s.durationMinutes)].filter(Boolean).join(" · ")}`;
+    if (texto.length + linea.length > max) break;
+    texto += linea;
+  }
+  return services.length ? texto : "";
+}
 
 const TEXTO_ENLACE =
   "Elige aquí el servicio, el día y la hora que te sirvan. Si prefieres, escríbeme y la agendamos por este chat.";
@@ -55,7 +78,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const texto = conSaludo(body.data.saludo, TEXTO_ENLACE).slice(0, 1024);
+  const saludo = (body.data.saludo ?? "").trim();
+  const lista = body.data.precios
+    ? await serviciosConPrecio(organizationId, MAX_CUERPO - TEXTO_ENLACE.length - saludo.length - 4)
+    : "";
+  const texto = conSaludo(saludo, conSaludo(lista, TEXTO_ENLACE)).slice(0, MAX_CUERPO);
   try {
     const url = await crearEnlace({
       organizationId,
