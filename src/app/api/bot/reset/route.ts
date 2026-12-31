@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
   conversationId: z.string().min(1),
+  /** Kora: solo saca la pausa; el nombre, la ficha y la etapa se quedan. */
+  suave: z.boolean().optional(),
 });
 
 /**
@@ -57,6 +59,16 @@ export async function POST(req: Request) {
       updatedAt: new Date(),
     })
     .where(eq(schema.conversation.id, conv.id));
+
+  // Kora (31 dic): el reinicio de clientes reales. Su nombre, su cita y su
+  // avance no son basura de una prueba.
+  if (body.data.suave) {
+    publish(organizationId, {
+      type: "conversation.updated",
+      data: { conversation: { id: conv.id } },
+    });
+    return Response.json({ ok: true });
+  }
 
   // Kora: el reinicio de pruebas también olvida QUIÉN es. El nombre que el
   // cliente dio vuelve a ser provisional (su número) y con nameSource «perfil»
