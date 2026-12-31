@@ -12,14 +12,22 @@ import { SendError, sendMediaMessage } from "@/server/inbox/send";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ conversationId: z.string().min(1) });
+const bodySchema = z.object({
+  conversationId: z.string().min(1),
+  /** Cita hecha por el chat: el texto que va debajo de la imagen (un solo mensaje). */
+  pie: z.string().trim().max(4000).optional().nullable(),
+});
+
+/** WhatsApp corta el pie de una imagen en 1024. */
+const MAX_PIE = 1024;
 
 const PIE = "¡Te esperamos! Si necesitas moverla o cancelarla, escríbenos por aquí.";
 const REVISO = "Revisó los datos de su cita";
 
 /**
  * Kora — El cliente tocó «Sí, así está bien»: se anota en la cita y le llega su
- * tarjeta. 200 { texto } (el pie de la imagen) · 404 pagina_apagada | sin_cita
+ * tarjeta. Con `pie`, es la de una cita hecha por el chat: ya dijo que sí ahí.
+ * 200 { texto } (el pie de la imagen) · 404 pagina_apagada | sin_cita
  * · 409 ai_paused | window_closed · 502 no se pudo generar o mandar.
  */
 export async function POST(req: Request) {
@@ -49,7 +57,8 @@ export async function POST(req: Request) {
   const cita = await proximaCita(organizationId, fila.conv.contactId);
   if (!cita) return apiError(404, "sin_cita", "No tiene cita por delante");
 
-  if (!cita.notes?.includes(REVISO)) {
+  const pie = body.data.pie?.slice(0, MAX_PIE) || PIE;
+  if (!body.data.pie && !cita.notes?.includes(REVISO)) {
     await getDb()
       .update(schema.booking)
       .set({ notes: [cita.notes, REVISO].filter(Boolean).join(" · "), updatedAt: new Date() })
@@ -72,7 +81,7 @@ export async function POST(req: Request) {
       organizationId,
       conversationId: fila.conv.id,
       file: { data, mimeType: "image/png", fileName: "cita.png" },
-      caption: PIE,
+      caption: pie,
       aiGenerated: true,
     });
   } catch (err) {
@@ -82,5 +91,5 @@ export async function POST(req: Request) {
     console.error("[tarjeta] no salió la tarjeta de la cita:", err);
     return apiError(502, "tarjeta_fallo", "No se pudo mandar la tarjeta");
   }
-  return Response.json({ texto: PIE });
+  return Response.json({ texto: pie });
 }
