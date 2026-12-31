@@ -15,10 +15,10 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({ conversationId: z.string().min(1) });
 
 const PIE = "¡Te esperamos! Si necesitas moverla o cancelarla, escríbenos por aquí.";
-const CONFIRMO = "Confirmó que viene";
+const REVISO = "Revisó los datos de su cita";
 
 /**
- * Kora — El cliente tocó «Confirmado»: se anota en la cita y le llega su
+ * Kora — El cliente tocó «Sí, así está bien»: se anota en la cita y le llega su
  * tarjeta. 200 { texto } (el pie de la imagen) · 404 pagina_apagada | sin_cita
  * · 409 ai_paused | window_closed · 502 no se pudo generar o mandar.
  */
@@ -49,10 +49,10 @@ export async function POST(req: Request) {
   const cita = await proximaCita(organizationId, fila.conv.contactId);
   if (!cita) return apiError(404, "sin_cita", "No tiene cita por delante");
 
-  if (!cita.notes?.includes(CONFIRMO)) {
+  if (!cita.notes?.includes(REVISO)) {
     await getDb()
       .update(schema.booking)
-      .set({ notes: [cita.notes, CONFIRMO].filter(Boolean).join(" · "), updatedAt: new Date() })
+      .set({ notes: [cita.notes, REVISO].filter(Boolean).join(" · "), updatedAt: new Date() })
       .where(and(eq(schema.booking.organizationId, organizationId), eq(schema.booking.id, cita.id)));
   }
 

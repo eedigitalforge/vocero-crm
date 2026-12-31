@@ -13,8 +13,11 @@ import { SendError, sendResourceCard, sendText } from "@/server/inbox/send";
  * cita y ninguno la puede deshacer.
  */
 
-/** El agente reconoce este botón por su texto (`cita_pagina.py` en Nea). */
-export const BOTON_CONFIRMADO = "Confirmado";
+/**
+ * El agente reconoce este botón por su texto (`cita_pagina.py` en Nea). Eldin
+ * (31 dic): «confirmar», recién apartada, sonaba a recordatorio de que ya viene.
+ */
+export const BOTON_ASI_ESTA_BIEN = "Sí, así está bien";
 
 /**
  * PURA. Dice «quedó agendada»: con esas palabras el agente sabe que ese pedido
@@ -38,7 +41,7 @@ export function textoReservada(input: {
     [`✂️ ${datos}`, lugar].filter(Boolean).join("\n"),
     input.indicaciones ? `Antes de tu cita: ${input.indicaciones}` : null,
     input.avisoDePrueba,
-    "¿Nos confirmas que vienes?",
+    "¿Así está bien tu cita? Toca el botón y te mando tu tarjeta. Si quieres cambiar algo, escríbeme.",
   ]
     .filter(Boolean)
     .join("\n\n")
@@ -94,8 +97,8 @@ export async function mandarConfirmacion(input: {
         organizationId: input.organizationId,
         conversationId: input.conversationId,
         body: input.mensaje,
-        buttonId: `cita-confirmada:${input.bookingId}`,
-        buttonTitle: BOTON_CONFIRMADO,
+        buttonId: `cita-revisada:${input.bookingId}`,
+        buttonTitle: BOTON_ASI_ESTA_BIEN,
         photo: null,
       });
       return true;

@@ -117,11 +117,11 @@ describe("los textos", () => {
     const t = textoReservada({ nombre: "Andrés Pérez", cita, ubicacion: { ubicacion: "Zona 1", mapsUrl: "https://m.x/1" } });
     expect(t).toBe(
       "Listo, Andrés. Tu cita quedó agendada para el jueves 7 de enero a las 10:00 a. m.\n\n" +
-        "✂️ Corte · Q35 · 35 min\n📍 Zona 1\nhttps://m.x/1\n\n¿Nos confirmas que vienes?"
+        "✂️ Corte · Q35 · 35 min\n📍 Zona 1\nhttps://m.x/1\n\n¿Así está bien tu cita? Toca el botón y te mando tu tarjeta. Si quieres cambiar algo, escríbeme."
     );
   });
   it("sin precio ni lugar no deja huecos", () => {
-    expect(textoReservada({ nombre: "Ana Paz", cita: { ...cita, precio: null } })).toContain("✂️ Corte · 35 min\n\n¿Nos");
+    expect(textoReservada({ nombre: "Ana Paz", cita: { ...cita, precio: null } })).toContain("✂️ Corte · 35 min\n\n¿Así");
   });
   it("avisa que es de prueba solo mientras el negocio lo diga", () => {
     expect(avisoDePrueba("Este número es de prueba. Real: +502 4747 8681")).toBe(

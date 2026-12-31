@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 
 /**
  * Kora — La tarjeta de la cita (PNG de 1080 x 1350) que recibe el cliente al
- * tocar «Confirmado». El diseño es el de `recursos/tarjeta/diseno.html`; aquí
+ * tocar «Sí, así está bien». El diseño es el de `recursos/tarjeta/diseno.html`; aquí
  * va en la forma que entiende el generador de Next (solo flexbox).
  *
  * No nombra al barbero: el negocio pidió que la cita no lo lleve.
