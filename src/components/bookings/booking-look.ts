@@ -20,7 +20,9 @@ export function statusLabel(b: Booking): string {
 /** Lo que se lee en la rejilla: el contacto o, en un bloqueo, su nota. */
 export function bookingTitle(b: Booking): string {
   if (b.kind === "block") return b.notes?.trim() || "Bloqueo";
-  return b.contact?.name.trim() || "Sin contacto";
+  // Kora: quien entró sin cita no tiene contacto; la nota dice «Llegó sin cita · Juan».
+  const nota = b.notes?.startsWith("Llegó sin cita") ? b.notes.trim() : "";
+  return b.contact?.name.trim() || nota || "Sin contacto";
 }
 
 /**

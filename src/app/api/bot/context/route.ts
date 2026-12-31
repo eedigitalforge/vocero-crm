@@ -5,8 +5,10 @@ import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { serializeFicha } from "@/server/bot/ficha";
 import { findContactByIdentity } from "@/server/inbox/identity";
 import { isWindowOpen, windowRemainingMs } from "@/server/inbox/window";
+import { ahoritaEncendido } from "@/server/agenda/ahorita";
 import { citasParaContexto, sinEnlaces } from "@/server/agenda/context";
 import { VERTICAL } from "@/lib/vertical";
+import { paginaGuarda, ultimaReservaDePagina } from "@/server/agenda/enlaces";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +92,7 @@ export async function GET(req: Request) {
     return apiError(404, "not_found", "Conversación no encontrada");
   }
 
-  const [leadRows, booking] = await Promise.all([
+  const [leadRows, booking, reservaPagina] = await Promise.all([
     db
       .select({ lead: schema.lead, stage: schema.pipelineStage })
       .from(schema.lead)
@@ -106,6 +108,10 @@ export async function GET(req: Request) {
       )
       .limit(1),
     citasParaContexto(organizationId, contact.id),
+    // Kora: solo con la página guardando citas; un fallo no tumba el turno.
+    paginaGuarda()
+      ? ultimaReservaDePagina(organizationId, conversation.id).catch(() => null)
+      : null,
   ]);
 
   return Response.json({
@@ -143,5 +149,10 @@ export async function GET(req: Request) {
     ...(booking
       ? { booking: VERTICAL.cita.presencial ? sinEnlaces(booking) : booking }
       : {}),
+    // Kora: la página guarda citas. `ultima` es lo que se le escribió al
+    // cliente cuando apartó por ahí (el agente no lo mandó y no lo recuerda).
+    ...(paginaGuarda() ? { paginaReservas: { ultima: reservaPagina } } : {}),
+    // Kora: se acepta a quien quiere venir «ahorita».
+    ...(ahoritaEncendido() ? { agendaAhorita: true } : {}),
   });
 }

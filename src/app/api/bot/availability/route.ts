@@ -19,6 +19,7 @@ import {
   computeResourceAvailability,
   countDayCandidates,
 } from "@/server/agenda/resource-availability";
+import { ahoritaEncendido, primeraParaYa } from "@/server/agenda/ahorita";
 import { resolverServicioYRecurso } from "@/server/agenda/catalog-query";
 import { alElegirServicio } from "@/server/agenda/etapas";
 
@@ -133,6 +134,8 @@ export async function GET(req: Request) {
       catalog,
       serviceRef: url.searchParams.get("service"),
       resourceRef: url.searchParams.get("resource"),
+      // Kora: la hora que el cliente ya aceptó («2:15»), al volver a consultar.
+      conservar: url.searchParams.get("conservar") ?? undefined,
     });
   }
 
@@ -208,6 +211,7 @@ async function porRecurso(input: {
   catalog: Awaited<ReturnType<typeof loadCatalog>>;
   serviceRef: string | null;
   resourceRef: string | null;
+  conservar?: string;
 }): Promise<Response> {
   const { settings, date, organizationId, conversationId } = input;
   const resolved = resolverServicioYRecurso(input.catalog, input.serviceRef, input.resourceRef);
@@ -225,6 +229,7 @@ async function porRecurso(input: {
         settings,
         now,
         seleccion: VERTICAL.seleccion,
+        conservar: input.conservar,
         ...(date ? { fromISO: date, toISO: date } : {}),
       })
     : [];
@@ -279,6 +284,11 @@ async function porRecurso(input: {
   }
 
   return Response.json({
+    // Kora: si hay lugar para ya, a qué hora (null = ahorita no). Sin la
+    // función encendida no viene, y el agente no promete nada.
+    ...(ahoritaEncendido() && settings.minNoticeHours === 0
+      ? { ahorita: primeraParaYa(slots, now)?.startUtc ?? null }
+      : {}),
     slots: slots.map((s) => ({
       startUtc: s.startUtc,
       endUtc: s.endUtc,

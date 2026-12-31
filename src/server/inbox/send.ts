@@ -341,7 +341,12 @@ export async function sendMediaMessage(input: {
   organizationId: string;
   file: { data: Buffer; mimeType: string; fileName?: string };
   caption?: string;
+  /** Kora: la mandó el agente (la tarjeta de la cita), no una persona. */
+  aiGenerated?: boolean;
 }): Promise<SendResult> {
+  const autor = input.aiGenerated
+    ? ({ origin: "ai", aiGenerated: true } as const)
+    : ({ origin: "operator" } as const);
   // Validación previa (FR-007): tipo y tamaño antes de tocar disco o red.
   const kind = validateOutgoing(input.file.mimeType, input.file.data.byteLength);
 
@@ -404,7 +409,7 @@ export async function sendMediaMessage(input: {
       type: kind,
       text: null,
       status: "pending",
-      origin: "operator",
+      ...autor,
       mediaAssetId: assetId,
       media: asset,
     });
@@ -435,7 +440,7 @@ export async function sendMediaMessage(input: {
       text: null,
       status: "failed",
       error: sendErr.message,
-      origin: "operator",
+      ...autor,
       mediaAssetId: assetId,
       media: asset,
     });
@@ -780,6 +785,48 @@ export async function sendServiceList(input: {
       action: {
         button: input.buttonText,
         sections: [{ title: input.sectionTitle, rows: input.rows }],
+      },
+    },
+  });
+  const messageId = await persistOutbound({
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    waMessageId,
+    type: "text",
+    text: `${input.body}\n[${input.buttonText}]`,
+    status: "pending",
+    aiGenerated: true,
+    origin: "ai",
+  });
+  return { messageId };
+}
+
+/**
+ * Kora — Un texto con un botón que ABRE una página (`cta_url`). Solo WhatsApp.
+ * En la bandeja queda el texto y el botón entre corchetes, SIN la dirección:
+ * es el enlace personal del cliente y quien lo abra agenda a su nombre.
+ */
+export async function sendLinkButton(input: {
+  conversationId: string;
+  organizationId: string;
+  body: string;
+  buttonText: string;
+  url: string;
+}): Promise<SendResult> {
+  const target = await prepareSend(input.conversationId, input.organizationId);
+  if (!target.credentials) {
+    throw new SendError("meta_error", "El botón con enlace solo existe en WhatsApp");
+  }
+  const waMessageId = await callGraphSend(target.credentials, {
+    messaging_product: "whatsapp",
+    ...target.destinatario,
+    type: "interactive",
+    interactive: {
+      type: "cta_url",
+      body: { text: input.body },
+      action: {
+        name: "cta_url",
+        parameters: { display_text: input.buttonText, url: input.url },
       },
     },
   });

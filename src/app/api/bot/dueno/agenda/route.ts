@@ -1,6 +1,7 @@
 import { apiError } from "@/lib/api";
 import { addDaysISO, dayIsoInTz, todayInTz } from "@/lib/time/slots";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
+import { llegadaDe } from "@/server/agenda/llegadas";
 import { listBookingsInRange } from "@/server/agenda/queries";
 import { getSettings } from "@/server/agenda/settings";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
@@ -48,12 +49,14 @@ export async function GET(req: Request) {
     VERTICAL.seleccion === "cliente" ? (nombre ?? null) : null;
   const citas = bookings
     .filter((b) => b.kind === "session" && !b.isTest)
+    // Alguien apuntado por error no «canceló»: no se le enseña al dueño.
+    .filter((b) => b.status !== "cancelada" || !llegadaDe(b.notes))
     .map((b) => ({
       fecha: fechaIso(b.scheduledAtUtc),
       hora: b.time,
       duracionMin: b.durationMinutes,
       estado: b.status,
-      cliente: b.contact?.name || null,
+      cliente: b.contact?.name || llegadaDe(b.notes)?.nombre || (llegadaDe(b.notes) ? "Llegó sin cita" : null),
       servicio: b.service?.name ?? null,
       barbero: barbero(b.resource?.name),
       notas: b.notes ?? null,

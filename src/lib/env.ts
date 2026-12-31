@@ -44,6 +44,18 @@ export const envSchema = z.object({
   // (GET /api/publico/agenda). Vacio = apagada (404). Varias, con coma.
   // Ej.: PAGINA_RESERVAS_ORIGEN=https://reservas.minegocio.com
   PAGINA_RESERVAS_ORIGEN: z.string().optional(),
+  // Kora: la pagina GUARDA la cita con un enlace personal que Kora manda por
+  // WhatsApp (src/server/agenda/enlaces.ts). Vacio = apagado: la pagina solo
+  // consulta y todo sigue por el chat. Ej.: PAGINA_GUARDA_CITA=on
+  PAGINA_GUARDA_CITA: z.string().optional(),
+  // Kora: a quien avisar por WhatsApp de las citas que entran por la pagina
+  // (numero con codigo de pais). Vacio = a nadie.
+  PAGINA_AVISO_WA: z.string().optional(),
+  // Kora: aceptar al cliente «ahorita» si el barbero esta libre, mover las
+  // horas de hoy segun se desocupa, y que el dueño apunte a quien entra sin
+  // cita (src/server/agenda/ahorita.ts, llegadas.ts). Vacio = solo horas en
+  // punto. Ej.: AGENDA_AHORITA=on
+  AGENDA_AHORITA: z.string().optional(),
   // 016: atribucion de anuncios y reporte a la Conversions API de Meta.
   // Apagada por defecto: sin ella no se captura de que anuncio vino una
   // conversacion, no se le reporta nada a Meta y la superficie da 404.

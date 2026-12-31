@@ -11,6 +11,10 @@ export type BookingErrorCode =
   | "slot_taken"
   | "slot_not_offered"
   | "not_found"
+  /** Kora: el contacto ya tiene una cita por delante y el negocio da una sola. */
+  | "ya_tiene_cita"
+  /** Kora: el enlace de la página ya se usó (lo ganó otra petición). */
+  | "enlace_usado"
   | "invalid";
 
 export class BookingError extends Error {

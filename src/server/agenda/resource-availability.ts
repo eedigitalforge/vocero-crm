@@ -15,6 +15,7 @@ import type { ModoSeleccion } from "@/lib/vertical-config";
 import { VERTICAL } from "@/lib/vertical";
 import type { AvailableSlot } from "@/server/agenda/availability";
 import type { CatalogResource, CatalogService } from "@/server/agenda/catalog";
+import { ahoritaEncendido, horasDeMas, sigueValiendo } from "@/server/agenda/ahorita";
 import { getSettings, type CalendarSettings, type WeeklyHours } from "@/server/agenda/settings";
 
 /**
@@ -140,19 +141,43 @@ export function freeSlotsForResource(input: {
   fromISO: string;
   toISO: string;
   now: Date;
+  /** Kora: la hora de «ahorita» que ya se le ofreció; se respeta si sigue valiendo. */
+  conservar?: string;
 }): SlotUtc[] {
   const { settings } = input;
   const minStartMs = input.now.getTime() + settings.minNoticeHours * 3_600_000;
   const own = busyFor(input.resource.id, input.busy);
-  return resourceCandidates({
+  const weeklyHours = hoursOf(input.resource, settings);
+  const candidatos = resourceCandidates({
     settings,
-    weeklyHours: hoursOf(input.resource, settings),
+    weeklyHours,
     durationMinutes: input.durationMinutes,
     fromISO: input.fromISO,
     toISO: input.toISO,
-  })
+  });
+  const libres = candidatos
     .filter((c) => Date.parse(c.startUtc) >= minStartMs)
     .filter((c) => !collides(c, settings.bufferMinutes, own));
+  // Kora: las horas de hoy se acomodan a lo que va pasando. Un negocio que
+  // pide anticipación no acepta a nadie «ahorita».
+  const hoy = todayInTz(input.now, settings.timezone);
+  if (!ahoritaEncendido() || settings.minNoticeHours > 0 || hoy < input.fromISO || hoy > input.toISO) {
+    return libres;
+  }
+  const datos = { settings, weeklyHours, durationMinutes: input.durationMinutes, busy: own, now: input.now };
+  const deMas = horasDeMas(datos, candidatos, libres);
+  const pedida = input.conservar ? Date.parse(input.conservar) : NaN;
+  if (
+    !Number.isNaN(pedida) &&
+    ![...libres, ...deMas].some((x) => Date.parse(x.startUtc) === pedida) &&
+    sigueValiendo(datos, pedida)
+  ) {
+    deMas.push({
+      startUtc: new Date(pedida).toISOString(),
+      endUtc: new Date(pedida + input.durationMinutes * 60_000).toISOString(),
+    });
+  }
+  return [...libres, ...deMas].sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc));
 }
 
 /**
@@ -168,6 +193,7 @@ export function computeResourceSlots(input: {
   fromISO: string;
   toISO: string;
   now: Date;
+  conservar?: string;
 }): AssignedSlot[] {
   const byInstant = new Map<number, AssignedSlot>();
   for (const resource of input.resources) {
@@ -298,6 +324,7 @@ export async function computeResourceAvailability(
     now?: Date;
     settings?: CalendarSettings;
     excludeBookingId?: string;
+    conservar?: string;
     seleccion?: ModoSeleccion;
     db?: Queryable;
   }
@@ -326,6 +353,7 @@ export async function computeResourceAvailability(
     fromISO: from,
     toISO: to,
     now,
+    conservar: opts.conservar,
   }).map((s) => {
     const resourceName = names.get(s.resourceId) ?? "";
     const { label, resourceLabel } = resourceSlotLabel({

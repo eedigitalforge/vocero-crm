@@ -10,6 +10,7 @@ import {
 } from "@/server/agenda/service";
 import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
 import { VERTICAL } from "@/lib/vertical";
+import { candadoDelContacto, contactoDe, exigirSinCita, paginaGuarda } from "@/server/agenda/enlaces";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,18 @@ export async function POST(req: Request) {
       source: "ai",
       // La regla innegociable: el agente solo reserva lo que ya ofreció.
       requireOffer: true,
+      // Kora: con la página guardando citas, el chat y la página hacen la
+      // misma fila — una sola cita por persona, entre por donde entre.
+      enTransaccion: paginaGuarda()
+        ? {
+            antes: async (tx) => {
+              const contactId = await contactoDe(tx, body.data.conversationId);
+              if (!contactId) return;
+              await candadoDelContacto(tx, gate.organizationId, contactId);
+              await exigirSinCita(tx, gate.organizationId, contactId, new Date());
+            },
+          }
+        : undefined,
     });
     return Response.json(
       await conUbicacion(gate.organizationId, result, bookingPayload(result, { presencial: VERTICAL.cita.presencial })),

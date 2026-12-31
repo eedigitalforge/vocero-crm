@@ -937,6 +937,36 @@ export const offeredSlot = pgTable(
 );
 
 /**
+ * Kora — El enlace personal con el que un cliente de WhatsApp aparta su cita
+ * desde la página de reservas. Quien lo tiene agenda A NOMBRE de esa
+ * conversación, así que se guarda solo la huella del código: leer la base no
+ * alcanza para usarlo. Vale para UNA cita.
+ */
+export const reservaEnlace = pgTable(
+  "reserva_enlace",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    /** sha256 del código, en hexadecimal. */
+    codigoHash: text("codigo_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at").notNull(),
+    usedAt: timestamp("used_at"),
+    bookingId: text("booking_id").references(() => booking.id, {
+      onDelete: "cascade",
+    }),
+    /** Lo que se le escribió al guardarla: el agente lo suma a su memoria. */
+    mensaje: text("mensaje"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("reserva_enlace_conv_idx").on(t.conversationId)]
+);
+
+/**
  * Credenciales del conector Zoom (app Server-to-Server del propio negocio).
  * Tabla explícita como las de WhatsApp e Instagram: unas credenciales tienen
  * forma fija y conocida, y así conservan tipado e índices. El secreto se cifra

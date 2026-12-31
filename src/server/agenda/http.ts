@@ -77,6 +77,8 @@ export function bookingErrorStatus(code: BookingError["code"]): number {
       return 422;
     case "slot_taken":
     case "slot_not_offered":
+    case "ya_tiene_cita":
+    case "enlace_usado":
       return 409;
   }
 }

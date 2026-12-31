@@ -41,6 +41,7 @@ import {
   meetingTopic,
   reservationOrder,
   reserveResourceSlot,
+  type Tx,
 } from "@/server/agenda/resource-booking";
 import { alRealizarCita, moverContactoAEtapa } from "@/server/agenda/etapas";
 
@@ -101,6 +102,15 @@ export async function createSessionBooking(input: {
    */
   resourceId?: string | null;
   serviceId?: string | null;
+  /**
+   * Kora — Pasos DENTRO de la transacción de la cita (solo agenda por
+   * recurso): `antes` revisa y puede negarse lanzando; `despues` anota lo que
+   * tiene que quedar guardado junto con la cita, o no quedar.
+   */
+  enTransaccion?: {
+    antes?: (tx: Tx) => Promise<void>;
+    despues?: (tx: Tx, booking: BookingRow) => Promise<void>;
+  };
   now?: Date;
 }): Promise<BookingResult> {
   const db = getDb();
@@ -183,6 +193,7 @@ export async function createSessionBooking(input: {
       serviceId,
       // El operador eligió a mano: se respeta aunque el sistema asigne.
       strict: !input.requireOffer && Boolean(input.resourceId),
+      enTransaccion: input.enTransaccion,
       now: input.now,
     });
   }
@@ -303,6 +314,7 @@ async function createResourceSessionBooking(input: {
   resourceId: string | null;
   serviceId: string | null;
   strict: boolean;
+  enTransaccion?: Parameters<typeof createSessionBooking>[0]["enTransaccion"];
   now?: Date;
 }): Promise<BookingResult> {
   const db = getDb();
@@ -357,6 +369,7 @@ async function createResourceSessionBooking(input: {
         settings: input.settings,
         now: input.now,
         write: async (tx) => {
+          await input.enTransaccion?.antes?.(tx);
           const inserted = await tx
             .insert(schema.booking)
             .values({
@@ -377,6 +390,7 @@ async function createResourceSessionBooking(input: {
               serviceId: service.id,
             })
             .returning();
+          await input.enTransaccion?.despues?.(tx, inserted[0]!);
           return inserted[0]!;
         },
       });

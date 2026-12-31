@@ -82,7 +82,7 @@ export function diaTexto(fecha: string, tz: string): string {
 }
 
 /** PURA: "10:00" en 24 h, en la zona del negocio. */
-function hora24(startUtc: string, tz: string): string {
+export function hora24(startUtc: string, tz: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: tz,
     hour: "2-digit",
@@ -164,7 +164,7 @@ function conMemoria<T>(clave: string, calcular: () => Promise<T>): Promise<T> {
   return valor;
 }
 
-/** Solo para tests. */
+/** Tras guardar una cita desde la página (y en los tests): la siguiente consulta va a la base. */
 export function olvidarPaginaPublica(): void {
   guardado.clear();
 }
@@ -197,31 +197,56 @@ export async function paginaPublica(
   if (!servicio) {
     return { status: 200, body: { servicios, diasMaximo: settings.maxDaysAhead, zona: settings.timezone } };
   }
-  const nombres = servicios.map((s) => s.nombre);
-  // Por nombre y nada más: los ids internos ni se dan ni se aceptan.
-  const service = findByRef(
-    catalog.services.filter((s) => nombres.includes(s.name)).map((s) => ({ ...s, id: s.name })),
-    servicio
-  );
-  if (!service) {
+  const real = await servicioPublicado(organizationId, servicio);
+  if (!real) {
     return {
       status: 422,
       code: "servicio_desconocido",
       message: "Ese servicio no existe: usa uno de estos nombres",
-      servicios: nombres,
+      servicios: servicios.map((s) => s.nombre),
     };
   }
-  const real = catalog.services.find((s) => s.name === service.name)!;
-  const dias = await conMemoria(`dias:${organizationId}:${real.id}`, async () => {
+  const dias = await diasDelServicio(organizationId, real);
+  return { status: 200, body: { servicio: publicar(real, currency), zona: settings.timezone, dias } };
+}
+
+/** El servicio publicado con ese nombre. Por nombre y nada más: los ids ni se dan ni se aceptan. */
+export async function servicioPublicado(
+  organizationId: string,
+  servicio: string
+): Promise<CatalogService | null> {
+  const { catalog, currency } = await base(organizationId);
+  const nombres = serviciosPublicos(catalog, currency).map((s) => s.nombre);
+  const hallado = findByRef(
+    catalog.services.filter((s) => nombres.includes(s.name)).map((s) => ({ ...s, id: s.name })),
+    servicio
+  );
+  return hallado ? catalog.services.find((s) => s.name === hallado.name)! : null;
+}
+
+async function diasDelServicio(organizationId: string, service: CatalogService): Promise<DiaPublico[]> {
+  const { settings, catalog } = await base(organizationId);
+  return conMemoria(`dias:${organizationId}:${service.id}`, async () => {
     const now = new Date();
     const libres = await computeResourceAvailability(organizationId, {
-      service: real,
-      resources: eligibleResources(catalog, real),
+      service,
+      resources: eligibleResources(catalog, service),
       settings,
       now,
       seleccion: "automatica",
     });
-    return diasPublicos({ catalog, service: real, settings, libres, now });
+    return diasPublicos({ catalog, service, settings, libres, now });
   });
-  return { status: 200, body: { servicio: publicar(real, currency), zona: settings.timezone, dias } };
+}
+
+/** Las horas libres de un día, para volver a ofrecer cuando la elegida se ocupó. */
+export async function horasLibresDelDia(
+  organizationId: string,
+  servicio: string,
+  fecha: string
+): Promise<{ hora: string; texto: string }[]> {
+  const service = await servicioPublicado(organizationId, servicio);
+  if (!service) return [];
+  const dia = (await diasDelServicio(organizationId, service)).find((d) => d.fecha === fecha);
+  return (dia?.horas ?? []).map(({ hora, texto }) => ({ hora, texto }));
 }

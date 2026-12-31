@@ -23,6 +23,7 @@ const prefixes = {
   calendarSettings: "cal",
   booking: "bk",
   offeredSlot: "ofs",
+  reservaEnlace: "ren",
   zoomCredentials: "zcred",
   googleCredentials: "gcred",
   // 200 — agenda por recurso

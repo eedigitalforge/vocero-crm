@@ -3,9 +3,12 @@ import { getDb, schema } from "@/lib/db";
 import { addDaysISO, todayInTz } from "@/lib/time/slots";
 import type { ModoSeleccion } from "@/lib/vertical-config";
 import type { CatalogResource } from "@/server/agenda/catalog";
+import { ahoritaEncendido, sigueValiendo } from "@/server/agenda/ahorita";
 import {
+  busyFor,
   freeSlotsForResource,
   getResourceBusy,
+  hoursOf,
   utcWindow,
 } from "@/server/agenda/resource-availability";
 import type { CalendarSettings } from "@/server/agenda/settings";
@@ -24,7 +27,7 @@ import type { CalendarSettings } from "@/server/agenda/settings";
  */
 
 type BookingRow = typeof schema.booking.$inferSelect;
-type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 /** La llave del candado: estable por organización y recurso. */
 export function lockKey(organizationId: string, resourceId: string): string {
@@ -48,6 +51,23 @@ export function isFreeAt(input: {
   const target = Date.parse(input.startUtc);
   if (Number.isNaN(target)) return false;
   const day = todayInTz(new Date(target), input.settings.timezone);
+  // Kora: «2:15» se ofreció a las 2:10 y contestó «sí» a las 2:17.
+  if (
+    ahoritaEncendido() &&
+    input.settings.minNoticeHours === 0 &&
+    sigueValiendo(
+      {
+        settings: input.settings,
+        weeklyHours: hoursOf(input.resource, input.settings),
+        durationMinutes: input.durationMinutes,
+        busy: busyFor(input.resource.id, input.busy),
+        now: input.now,
+      },
+      target
+    )
+  ) {
+    return true;
+  }
   return freeSlotsForResource({
     settings: input.settings,
     resource: input.resource,
