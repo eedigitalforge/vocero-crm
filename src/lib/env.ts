@@ -40,6 +40,10 @@ export const envSchema = z.object({
   // Kora: quién escoge al barbero (src/lib/vertical.ts). Vacío = el cliente;
   // «automatica» = el sistema, sin decir «con …» (negocio de una persona).
   AGENDA_SELECCION: z.string().optional(),
+  // Kora: que pagina puede leer los servicios y las horas libres sin llave
+  // (GET /api/publico/agenda). Vacio = apagada (404). Varias, con coma.
+  // Ej.: PAGINA_RESERVAS_ORIGEN=https://reservas.minegocio.com
+  PAGINA_RESERVAS_ORIGEN: z.string().optional(),
   // 016: atribucion de anuncios y reporte a la Conversions API de Meta.
   // Apagada por defecto: sin ella no se captura de que anuncio vino una
   // conversacion, no se le reporta nada a Meta y la superficie da 404.
