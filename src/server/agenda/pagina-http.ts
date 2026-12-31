@@ -20,8 +20,9 @@ function cabeceras(req: Request): Record<string, string> {
 
 /** El navegador pregunta antes de mandar JSON a otro dominio. */
 export function preflight(req: Request): Response {
-  if (!paginaGuarda()) return agendaDisabledResponse();
   const h = cabeceras(req);
+  // Apagada también le contesta a la página: ver `atender`.
+  if (!paginaGuarda() && !h["Access-Control-Allow-Origin"]) return agendaDisabledResponse();
   if (h["Access-Control-Allow-Origin"]) {
     h["Access-Control-Allow-Methods"] = "POST";
     h["Access-Control-Allow-Headers"] = "Content-Type";
@@ -37,11 +38,17 @@ export async function atender(
   opts: { limite: string; porMinuto: number },
   fn: (organizationId: string, body: Record<string, unknown>, responder: Responder) => Promise<Response>
 ): Promise<Response> {
-  if (!paginaGuarda()) return agendaDisabledResponse();
   const headers = cabeceras(req);
   const responder: Responder = (status, body) => Response.json(body, { status, headers });
   const error = (status: number, code: string, message: string) =>
     responder(status, { error: { code, message } });
+  // Si se apaga con enlaces ya repartidos, la página tiene que enterarse para
+  // seguir por WhatsApp; un 404 sin permiso de origen lo tapa el navegador.
+  if (!paginaGuarda()) {
+    return headers["Access-Control-Allow-Origin"]
+      ? error(404, "enlace_no_sirve", "Este enlace ya no sirve: pide otro por WhatsApp")
+      : agendaDisabledResponse();
+  }
 
   // Un navegador en otra página no puede usarla ni a ciegas.
   if (req.headers.get("origin") && !headers["Access-Control-Allow-Origin"]) {

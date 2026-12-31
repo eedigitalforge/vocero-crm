@@ -37,12 +37,24 @@ describe("el interruptor", () => {
     ["PAGINA_GUARDA_CITA", "0"],
     ["PAGINA_RESERVAS_ORIGEN", ""],
     ["AGENDA", ""],
-  ])("con %s=«%s» no guarda y las direcciones no existen", async (k, v) => {
+  ])("con %s=«%s» no guarda, y nadie más ve esas direcciones", async (k, v) => {
     vi.stubEnv(k, v);
     expect(paginaGuarda()).toBe(false);
+    const otra = { origin: "https://otra.com" };
     for (const r of [enlaceRoute, reservarRoute]) {
       expect((await r.POST(pedir("/x"))).status).toBe(404);
-      expect((await r.OPTIONS(pedir("/x", { method: "OPTIONS", body: null }))).status).toBe(404);
+      expect((await r.POST(pedir("/x", { headers: otra }))).status).toBe(404);
+      expect((await r.OPTIONS(pedir("/x", { method: "OPTIONS", body: null, headers: otra }))).status).toBe(404);
+    }
+  });
+  it("apagada con enlaces ya repartidos: la página se entera y sigue por WhatsApp", async () => {
+    vi.stubEnv("PAGINA_GUARDA_CITA", "");
+    for (const r of [enlaceRoute, reservarRoute]) {
+      expect((await r.OPTIONS(pedir("/x", { method: "OPTIONS", body: null }))).status).toBe(204);
+      const res = await r.POST(pedir("/x"));
+      expect(res.status).toBe(404);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(ORIGEN);
+      expect((await res.json()).error.code).toBe("enlace_no_sirve");
     }
   });
   it("encendido con on, 1 o sí", () => {
