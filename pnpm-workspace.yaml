@@ -2,3 +2,6 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+# Kora (1 ene 2027): parche de seguridad; next 15 todavía acepta la 0.34.
+overrides:
+  sharp: ^0.35.5
